@@ -21,6 +21,7 @@ import com.emanuelef.remote_capture.fragments.AppsToggles;
 import com.emanuelef.remote_capture.model.AppDescriptor;
 import com.emanuelef.remote_capture.model.Prefs;
 
+import java.util.List;
 import java.util.Set;
 
 public class AppFilterActivity extends BaseActivity implements MenuProvider {
@@ -91,6 +92,7 @@ public class AppFilterActivity extends BaseActivity implements MenuProvider {
     public static class AppFilterFragment extends AppsToggles {
         private final Set<String> mSelectedApps = new ArraySet<>();
         private @Nullable SharedPreferences mPrefs;
+        private boolean mIsFirstLoad = true;
 
         @Override
         public void onAttach(@NonNull Context context) {
@@ -104,6 +106,7 @@ public class AppFilterActivity extends BaseActivity implements MenuProvider {
             if(!saved.isEmpty()) {
                 Log.d(TAG, "Loading " + saved.size() + " target apps");
                 mSelectedApps.addAll(saved);
+                mIsFirstLoad = false; // 如果已有保存的选择，则不是首次加载
             }
         }
 
@@ -116,6 +119,32 @@ public class AppFilterActivity extends BaseActivity implements MenuProvider {
         @Override
         protected Set<String> getCheckedApps() {
             return mSelectedApps;
+        }
+
+        @Override
+        public void onAppsInfoLoaded(List<AppDescriptor> apps) {
+            // 如果是首次加载且之前没有保存的选择，默认选中所有应用
+            if(mIsFirstLoad && mSelectedApps.isEmpty() && apps != null && !apps.isEmpty()) {
+                Log.d(TAG, "First load: selecting all " + apps.size() + " apps by default");
+                
+                // 将所有应用的包名添加到选中列表
+                for(AppDescriptor app : apps) {
+                    mSelectedApps.add(app.getPackageName());
+                }
+                
+                // 保存到 SharedPreferences
+                if(mPrefs != null) {
+                    mPrefs.edit()
+                            .putStringSet(Prefs.PREF_APP_FILTER, mSelectedApps)
+                            .apply();
+                    Log.d(TAG, "Saved " + mSelectedApps.size() + " apps as default selection");
+                }
+                
+                mIsFirstLoad = false;
+            }
+            
+            // 调用父类方法更新适配器
+            super.onAppsInfoLoaded(apps);
         }
 
         @Override
